@@ -33,12 +33,15 @@ class ToolRegistry:
         return tuple(sorted(self._handlers))
 
     def execute(self, name: str, arguments: dict[str, Any]) -> ToolResult:
-        if name not in self._handlers:
-            return ToolResult("error", name or "unknown", display_message="This tool is not available.")
+        if not isinstance(name, str) or not name or len(name) > 80:
+            return ToolResult("error", "unknown", display_message="Invalid tool name.")
         if not isinstance(arguments, dict):
             return ToolResult("error", name, display_message="Tool arguments must be an object.")
+        handler = self._handlers.get(name)
+        if handler is None:
+            return ToolResult("error", name, display_message="This tool is not available.")
         try:
-            return self._handlers[name](arguments)
+            return handler(arguments)
         except (ValueError, KeyError, TypeError, CalculationError) as exc:
             return ToolResult("error", name, display_message=str(exc)[:500])
         except Exception:
