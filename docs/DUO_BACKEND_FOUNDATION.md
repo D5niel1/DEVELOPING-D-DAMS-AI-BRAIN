@@ -36,7 +36,7 @@ or deployment. Those remain separate integration steps.
 ## Run tests
 
 ```sh
-python -m unittest tests.test_duo_runtime_foundation -v
+python -m unittest discover -s tests -p 'test_duo_runtime_foundation.py' -v
 ```
 
 The test suite has been authored but must be run in a Python environment before
