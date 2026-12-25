@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 
-from brain.model.duo import DuoTransformer, generate_greedy, load_checkpoint
+from brain.model.duo import generate_greedy, load_checkpoint
 from brain.tokenizer import ByteTokenizer
 
 
@@ -20,19 +20,27 @@ class InferenceError(RuntimeError):
 
 
 class DuoInferenceEngine:
-    """Loads one real saved checkpoint and generates a local continuation.
+    """Loads one saved Duo checkpoint and generates a local continuation.
 
     This is a base language-model continuation interface, not yet a trained
     instruction-following chat model. The caller supplies the exact prompt
     format; this class does not invent a chat template.
     """
 
-    def __init__(self, model: DuoTransformer, *, device: str = "cpu") -> None:
-        if not isinstance(model, DuoTransformer):
-            raise TypeError("model must be a loaded DuoTransformer checkpoint")
+    def __init__(self, checkpoint_path: str | Path, *, device: str = "cpu") -> None:
         if device != "cpu":
             raise ValueError("Duo v0 inference currently supports CPU only.")
-        self._model = model.to(torch.device(device))
+        path = Path(checkpoint_path).expanduser()
+        if not path.is_file():
+            raise InferenceError(
+                f"Duo checkpoint not found at {path}. "
+                "No random model or mock response will be substituted."
+            )
+        try:
+            self._model = load_checkpoint(path, map_location=device)
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise InferenceError(f"Could not load the Duo checkpoint: {exc}") from exc
+        self._model.to(torch.device(device))
         self._model.eval()
         self._tokenizer = ByteTokenizer()
         self._device = torch.device(device)
@@ -41,19 +49,7 @@ class DuoInferenceEngine:
     def from_checkpoint(
         cls, checkpoint_path: str | Path, *, device: str = "cpu"
     ) -> "DuoInferenceEngine":
-        path = Path(checkpoint_path).expanduser()
-        if not path.is_file():
-            raise InferenceError(
-                f"Duo checkpoint not found at {path}. "
-                "No random model or mock response will be substituted."
-            )
-        if device != "cpu":
-            raise ValueError("Duo v0 inference currently supports CPU only.")
-        try:
-            model = load_checkpoint(path, map_location=device)
-        except (OSError, ValueError, RuntimeError) as exc:
-            raise InferenceError(f"Could not load the Duo checkpoint: {exc}") from exc
-        return cls(model, device=device)
+        return cls(checkpoint_path, device=device)
 
     @property
     def parameter_count(self) -> int:
