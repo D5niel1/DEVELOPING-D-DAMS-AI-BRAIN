@@ -1,9 +1,12 @@
-"""Independent application runtime primitives for Duo Chatbot V1.
-
-This package does not start a server or load the Duo model. It is safe to test
-without Manus-owned work, a trained checkpoint, or external services.
-"""
+"""Independent application runtime primitives for Duo Chatbot V1."""
 
 from .contracts import Message, ToolResult
+from .store import SQLiteStore
+from .tools import ToolRegistry
+from .brain_adapter import BrainUnavailableError, RealDuoAdapter
+from .chat import ChatReply, ChatRuntime
 
-__all__ = ["Message", "ToolResult"]
+__all__ = [
+    "Message", "ToolResult", "SQLiteStore", "ToolRegistry",
+    "BrainUnavailableError", "RealDuoAdapter", "ChatReply", "ChatRuntime",
+]
