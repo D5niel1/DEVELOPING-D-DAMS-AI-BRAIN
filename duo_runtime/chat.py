@@ -34,6 +34,10 @@ class ChatRuntime:
         self._brain = brain
         self._max_history = max_history
 
+    @property
+    def brain_available(self) -> bool:
+        return self._brain is not None
+
     def create_conversation(self, title: str = "") -> dict[str, Any]:
         return self._store.create_conversation(title)
 
