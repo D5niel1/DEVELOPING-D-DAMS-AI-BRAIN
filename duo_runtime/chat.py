@@ -20,12 +20,14 @@ class ChatReply:
 class ChatRuntime:
     """Persists a user turn, builds bounded context, and invokes real Duo.
 
-    This runtime intentionally does not call tools based on model-generated
-    text yet. Tool invocation needs a separately validated structured-action
-    protocol; parsing arbitrary prose as commands would be unsafe.
+    A missing brain is represented as unavailable, never replaced by a fake.
+    Tool invocation is intentionally deferred until a validated structured
+    action protocol exists.
     """
 
-    def __init__(self, store: SQLiteStore, brain: BrainAdapter, *, max_history: int = 8) -> None:
+    def __init__(
+        self, store: SQLiteStore, brain: BrainAdapter | None, *, max_history: int = 8
+    ) -> None:
         if not 1 <= max_history <= 30:
             raise ValueError("max_history must be between 1 and 30.")
         self._store = store
@@ -46,14 +48,14 @@ class ChatRuntime:
     def send(self, conversation_id: str, content: str) -> ChatReply:
         if self._store.get_conversation(conversation_id) is None:
             raise KeyError("Conversation not found.")
+        if self._brain is None:
+            raise BrainUnavailableError(
+                "Real Duo checkpoint is unavailable. No response was generated."
+            )
         user_message = self._store.append_message(conversation_id, "user", content)
         history = self._store.recent_messages(conversation_id, self._max_history)
         prompt = self._build_prompt(history)
-        try:
-            response = self._brain.generate(prompt, max_new_tokens=64)
-        except BrainUnavailableError:
-            # Keep the user's message, but never create a fabricated assistant turn.
-            raise
+        response = self._brain.generate(prompt, max_new_tokens=64)
         if not response.strip():
             raise BrainUnavailableError("Duo did not produce a usable response.")
         assistant_message = self._store.append_message(
@@ -63,7 +65,7 @@ class ChatRuntime:
 
     @staticmethod
     def _build_prompt(history: list[dict[str, Any]]) -> str:
-        # A transparent provisional serialization, not a claim of instruction tuning.
+        # Provisional serialization only; this is not evidence of instruction tuning.
         return "".join(
             f"{'User' if item['role'] == 'user' else 'Duo'}: {item['content']}\n"
             for item in history
