@@ -79,7 +79,7 @@ def application(environ, start_response):
         if path == "/api/health" and method == "GET":
             return _json(start_response, "200 OK", {
                 "status": "ok",
-                "brain_available": runtime._brain is not None,
+                "brain_available": runtime.brain_available,
                 "brain_error": _brain_error,
                 "model": "duo-v0",
             })
